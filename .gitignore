@@ -1,0 +1,30 @@
+# Local / tool folders
+.agents/
+.m2/
+.project
+.classpath
+.settings/
+
+# Temporary team handoff folders & archives
+team_handoff/
+member1/
+member2/
+member3/
+member4/
+*.zip
+
+# Backend (Maven / Java)
+backend/target/
+*.class
+*.log
+
+# Frontend (Angular / Node)
+frontend/node_modules/
+frontend/.angular/
+frontend/dist/
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

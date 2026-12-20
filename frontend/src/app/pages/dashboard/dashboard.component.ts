@@ -29,28 +29,28 @@ import { HousekeepingService } from '../../services/housekeeping.service';
     } @else {
       <div class="row g-3 mb-4">
         <div class="col-md-3 col-sm-6 stagger-card">
-          <div class="card card-stat p-3 bg-white">
+          <a routerLink="/rooms" class="card card-stat p-3 bg-white text-decoration-none text-reset d-block">
             <div class="text-muted small">Total Active Rooms</div>
             <div class="fs-3 fw-bold tabular-nums">{{ activeRoomsCount }}</div>
-          </div>
+          </a>
         </div>
         <div class="col-md-3 col-sm-6 stagger-card">
-          <div class="card card-stat p-3 bg-white">
+          <a routerLink="/rooms" [queryParams]="{ status: 'OCCUPIED' }" class="card card-stat p-3 bg-white text-decoration-none text-reset d-block">
             <div class="text-muted small">Occupied Rooms</div>
             <div class="fs-3 fw-bold text-primary tabular-nums">{{ occupiedCount }}</div>
-          </div>
+          </a>
         </div>
         <div class="col-md-3 col-sm-6 stagger-card">
-          <div class="card card-stat p-3 bg-white">
+          <a routerLink="/rooms" [queryParams]="{ status: 'CLEANING' }" class="card card-stat p-3 bg-white text-decoration-none text-reset d-block">
             <div class="text-muted small">Rooms Requiring Cleaning</div>
             <div class="fs-3 fw-bold text-warning tabular-nums">{{ cleaningCount }}</div>
-          </div>
+          </a>
         </div>
         <div class="col-md-3 col-sm-6 stagger-card">
-          <div class="card card-stat p-3 bg-white">
+          <a routerLink="/housekeeping" class="card card-stat p-3 bg-white text-decoration-none text-reset d-block">
             <div class="text-muted small">Pending Housekeeping Tasks</div>
             <div class="fs-3 fw-bold text-danger tabular-nums">{{ pendingTasksCount }}</div>
-          </div>
+          </a>
         </div>
       </div>
 

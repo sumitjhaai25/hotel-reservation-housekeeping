@@ -28,6 +28,16 @@ body {
   transition: transform 180ms var(--ease-out), box-shadow 180ms var(--ease-out);
 }
 
+a.card-stat:active {
+  transform: scale(0.98);
+}
+
+a.card-stat:focus-visible,
+.btn:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.18);
+}
+
 .tabular-nums {
   font-variant-numeric: tabular-nums;
 }
@@ -59,22 +69,20 @@ body {
   animation-duration: 0.6s;
 }
 
-/* Subtle non-uniform stagger for dashboard stat cards */
+/* Fast, non-blocking entrance for high-frequency dashboard stat cards */
 .stagger-card {
   opacity: 0;
-  transform: translateY(6px);
-  animation: cardEnter 240ms var(--ease-out) forwards;
+  animation: cardEnter 140ms var(--ease-out) forwards;
 }
 
 .stagger-card:nth-child(1) { animation-delay: 0ms; }
-.stagger-card:nth-child(2) { animation-delay: 40ms; }
-.stagger-card:nth-child(3) { animation-delay: 75ms; }
-.stagger-card:nth-child(4) { animation-delay: 105ms; }
+.stagger-card:nth-child(2) { animation-delay: 15ms; }
+.stagger-card:nth-child(3) { animation-delay: 30ms; }
+.stagger-card:nth-child(4) { animation-delay: 45ms; }
 
 @keyframes cardEnter {
   to {
     opacity: 1;
-    transform: translateY(0);
   }
 }
 
@@ -106,7 +114,8 @@ body {
     animation-delay: 0ms !important;
   }
 
-  .card-stat:hover {
+  .card-stat:hover,
+  a.card-stat:active {
     transform: none;
   }
 

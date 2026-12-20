@@ -1,5 +1,6 @@
 import { Component, OnInit } from '@angular/core';
 import { FormBuilder, Validators } from '@angular/forms';
+import { ActivatedRoute } from '@angular/router';
 import { forkJoin } from 'rxjs';
 import { Room, RoomStatus, RoomType } from '../../models/hotel.models';
 import { RoomService } from '../../services/room.service';
@@ -95,14 +96,16 @@ import { RoomTypeService } from '../../services/room-type.service';
               <tbody>
                 @for (room of filteredRooms; track room.roomId) {
                   <tr>
-                    <td class="fw-semibold">{{ room.roomNumber }}</td>
-                    <td>{{ room.floor }}</td>
+                    <td class="fw-semibold tabular-nums">{{ room.roomNumber }}</td>
+                    <td class="tabular-nums">{{ room.floor }}</td>
                     <td>{{ getTypeName(room) }}</td>
                     <td><app-status-badge [status]="room.roomStatus"></app-status-badge></td>
                     <td>{{ room.active ? 'Yes' : 'No' }}</td>
-                    <td class="text-end">
-                      <button class="btn btn-sm btn-outline-primary me-1" (click)="edit(room)">Edit</button>
-                      <button class="btn btn-sm btn-outline-danger" (click)="deleteTarget = room">Delete</button>
+                    <td class="text-end text-nowrap">
+                      <div class="d-inline-flex gap-2">
+                        <button class="btn btn-sm btn-outline-primary" (click)="edit(room)">Edit</button>
+                        <button class="btn btn-sm btn-outline-danger" (click)="deleteTarget = room">Delete</button>
+                      </div>
                     </td>
                   </tr>
                 } @empty {
@@ -146,11 +149,17 @@ export class RoomsComponent implements OnInit {
 
   constructor(
     private fb: FormBuilder,
+    private route: ActivatedRoute,
     private roomService: RoomService,
     private roomTypeService: RoomTypeService
   ) {}
 
   ngOnInit(): void {
+    this.route.queryParams.subscribe((params) => {
+      if (params['status']) {
+        this.statusFilter = params['status'];
+      }
+    });
     this.load();
   }
 

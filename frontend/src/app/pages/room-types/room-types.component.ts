@@ -73,11 +73,13 @@ import { RoomTypeService } from '../../services/room-type.service';
                   <tr>
                     <td class="fw-semibold">{{ item.typeName }}</td>
                     <td class="text-muted small">{{ item.description || '-' }}</td>
-                    <td>{{ item.baseRate | number:'1.2-2' }}</td>
-                    <td>{{ item.maxOccupancy }}</td>
-                    <td class="text-end">
-                      <button class="btn btn-sm btn-outline-primary me-1" (click)="edit(item)">Edit</button>
-                      <button class="btn btn-sm btn-outline-danger" (click)="askDelete(item)">Delete</button>
+                    <td class="tabular-nums">{{ item.baseRate | number:'1.2-2' }}</td>
+                    <td class="tabular-nums">{{ item.maxOccupancy }}</td>
+                    <td class="text-end text-nowrap">
+                      <div class="d-inline-flex gap-2">
+                        <button class="btn btn-sm btn-outline-primary" (click)="edit(item)">Edit</button>
+                        <button class="btn btn-sm btn-outline-danger" (click)="askDelete(item)">Delete</button>
+                      </div>
                     </td>
                   </tr>
                 } @empty {

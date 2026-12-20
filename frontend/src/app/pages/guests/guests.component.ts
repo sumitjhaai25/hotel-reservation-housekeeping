@@ -94,14 +94,16 @@ import { GuestService } from '../../services/guest.service';
               <tbody>
                 @for (g of guests; track g.guestId) {
                   <tr>
-                    <td class="fw-semibold">{{ g.guestCode }}</td>
+                    <td class="fw-semibold tabular-nums">{{ g.guestCode }}</td>
                     <td>{{ g.fullName }}</td>
-                    <td>{{ g.phone }}</td>
+                    <td class="tabular-nums">{{ g.phone }}</td>
                     <td class="small text-muted">{{ g.email || '-' }}</td>
                     <td class="small">{{ g.identityType ? g.identityType + ': ' + g.identityReference : '-' }}</td>
-                    <td class="text-end">
-                      <button class="btn btn-sm btn-outline-primary me-1" (click)="edit(g)">Edit</button>
-                      <button class="btn btn-sm btn-outline-danger" (click)="deleteTarget = g">Delete</button>
+                    <td class="text-end text-nowrap">
+                      <div class="d-inline-flex gap-2">
+                        <button class="btn btn-sm btn-outline-primary" (click)="edit(g)">Edit</button>
+                        <button class="btn btn-sm btn-outline-danger" (click)="deleteTarget = g">Delete</button>
+                      </div>
                     </td>
                   </tr>
                 } @empty {

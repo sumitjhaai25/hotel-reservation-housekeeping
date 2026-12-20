@@ -1,0 +1,85 @@
+{
+  "info": {
+    "name": "Hotel Room Reservation & Housekeeping API",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080"
+    }
+  ],
+  "item": [
+    {
+      "name": "Room Types - List",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/room-types"
+      }
+    },
+    {
+      "name": "Room Types - Create",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "url": "{{baseUrl}}/api/room-types",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"typeName\": \"Junior Suite\",\n  \"description\": \"Corner suite with lounge\",\n  \"baseRate\": 195.00,\n  \"maxOccupancy\": 3\n}"
+        }
+      }
+    },
+    {
+      "name": "Rooms - Check Availability",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/rooms/availability?from=2026-12-20&to=2026-12-23"
+      }
+    },
+    {
+      "name": "Guests - Create",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "url": "{{baseUrl}}/api/guests",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"guestCode\": \"GST-2001\",\n  \"fullName\": \"Priya Menon\",\n  \"phone\": \"+91-9845012345\",\n  \"email\": \"priya.menon@example.com\",\n  \"identityType\": \"PASSPORT\",\n  \"identityReference\": \"P7788990\"\n}"
+        }
+      }
+    },
+    {
+      "name": "Reservations - Create",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "url": "{{baseUrl}}/api/reservations",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"reservationNumber\": \"RES-2026-100\",\n  \"guest\": { \"guestId\": 1 },\n  \"room\": { \"roomId\": 1 },\n  \"checkInDate\": \"2026-12-20\",\n  \"checkOutDate\": \"2026-12-23\",\n  \"guestCount\": 2\n}"
+        }
+      }
+    },
+    {
+      "name": "Reservations - Check In",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/api/reservations/1/check-in"
+      }
+    },
+    {
+      "name": "Reservations - Check Out",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/api/reservations/1/check-out"
+      }
+    },
+    {
+      "name": "Housekeeping - Complete Task",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/api/housekeeping-tasks/1/complete"
+      }
+    }
+  ]
+}

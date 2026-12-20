@@ -1,0 +1,187 @@
+import { Component, OnInit } from '@angular/core';
+import { forkJoin } from 'rxjs';
+import { Room, Reservation, HousekeepingTask } from '../../models/hotel.models';
+import { RoomService } from '../../services/room.service';
+import { ReservationService } from '../../services/reservation.service';
+import { HousekeepingService } from '../../services/housekeeping.service';
+
+@Component({
+  selector: 'app-dashboard',
+  standalone: false,
+  template: `
+    <div class="d-flex justify-content-between align-items-center page-header">
+      <div>
+        <h2 class="h4 mb-0 fw-semibold">Hotel Operations Dashboard</h2>
+        <small class="text-muted">Live room occupancy, reservations, and housekeeping readiness</small>
+      </div>
+      <div class="d-flex gap-2">
+        <a routerLink="/reservations" class="btn btn-primary btn-sm">New Reservation</a>
+        <a routerLink="/housekeeping" class="btn btn-outline-secondary btn-sm">Housekeeping Board</a>
+      </div>
+    </div>
+
+    <app-alert-banner [error]="error" (dismiss)="error = ''"></app-alert-banner>
+
+    @if (loading) {
+      <div class="text-center py-5">
+        <div class="spinner-border text-primary" role="status"></div>
+      </div>
+    } @else {
+      <div class="row g-3 mb-4">
+        <div class="col-md-3 col-sm-6 stagger-card">
+          <div class="card card-stat p-3 bg-white">
+            <div class="text-muted small">Total Active Rooms</div>
+            <div class="fs-3 fw-bold tabular-nums">{{ activeRoomsCount }}</div>
+          </div>
+        </div>
+        <div class="col-md-3 col-sm-6 stagger-card">
+          <div class="card card-stat p-3 bg-white">
+            <div class="text-muted small">Occupied Rooms</div>
+            <div class="fs-3 fw-bold text-primary tabular-nums">{{ occupiedCount }}</div>
+          </div>
+        </div>
+        <div class="col-md-3 col-sm-6 stagger-card">
+          <div class="card card-stat p-3 bg-white">
+            <div class="text-muted small">Rooms Requiring Cleaning</div>
+            <div class="fs-3 fw-bold text-warning tabular-nums">{{ cleaningCount }}</div>
+          </div>
+        </div>
+        <div class="col-md-3 col-sm-6 stagger-card">
+          <div class="card card-stat p-3 bg-white">
+            <div class="text-muted small">Pending Housekeeping Tasks</div>
+            <div class="fs-3 fw-bold text-danger tabular-nums">{{ pendingTasksCount }}</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="row g-4">
+        <div class="col-lg-6">
+          <div class="card table-card bg-white">
+            <div class="card-header bg-white d-flex justify-content-between align-items-center py-3">
+              <h5 class="h6 mb-0 fw-semibold">Rooms Requiring Cleaning</h5>
+              <a routerLink="/housekeeping" class="small text-decoration-none">View all</a>
+            </div>
+            <div class="table-responsive">
+              <table class="table table-hover mb-0 align-middle">
+                <thead class="table-light">
+                  <tr>
+                    <th>Room</th>
+                    <th>Floor</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (room of cleaningRooms; track room.roomId) {
+                    <tr>
+                      <td class="fw-semibold tabular-nums">{{ room.roomNumber }}</td>
+                      <td class="tabular-nums">{{ room.floor }}</td>
+                      <td><app-status-badge [status]="room.roomStatus"></app-status-badge></td>
+                    </tr>
+                  } @empty {
+                    <tr><td colspan="3" class="text-center text-muted py-3">All active rooms are clean.</td></tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <div class="col-lg-6">
+          <div class="card table-card bg-white">
+            <div class="card-header bg-white d-flex justify-content-between align-items-center py-3">
+              <h5 class="h6 mb-0 fw-semibold">Active Reservations (Confirmed &amp; Checked-In)</h5>
+              <a routerLink="/reservations" class="small text-decoration-none">Manage</a>
+            </div>
+            <div class="table-responsive">
+              <table class="table table-hover mb-0 align-middle">
+                <thead class="table-light">
+                  <tr>
+                    <th>Reservation #</th>
+                    <th>Room</th>
+                    <th>Dates</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (res of activeReservations; track res.reservationId) {
+                    <tr>
+                      <td class="fw-semibold tabular-nums">{{ res.reservationNumber }}</td>
+                      <td class="tabular-nums">{{ getRoomNumber(res) }}</td>
+                      <td class="tabular-nums small">{{ res.checkInDate }} &rarr; {{ res.checkOutDate }}</td>
+                      <td><app-status-badge [status]="res.bookingStatus || ''"></app-status-badge></td>
+                    </tr>
+                  } @empty {
+                    <tr><td colspan="4" class="text-center text-muted py-3">No active reservations.</td></tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    }
+  `
+})
+export class DashboardComponent implements OnInit {
+  rooms: Room[] = [];
+  reservations: Reservation[] = [];
+  tasks: HousekeepingTask[] = [];
+  loading = false;
+  error = '';
+
+  constructor(
+    private roomService: RoomService,
+    private reservationService: ReservationService,
+    private housekeepingService: HousekeepingService
+  ) {}
+
+  ngOnInit(): void {
+    this.loading = true;
+    forkJoin({
+      rooms: this.roomService.getAll(),
+      reservations: this.reservationService.getAll(),
+      tasks: this.housekeepingService.getAll()
+    }).subscribe({
+      next: ({ rooms, reservations, tasks }) => {
+        this.rooms = rooms;
+        this.reservations = reservations;
+        this.tasks = tasks;
+        this.loading = false;
+      },
+      error: (err: Error) => {
+        this.error = err.message;
+        this.loading = false;
+      }
+    });
+  }
+
+  get activeRoomsCount(): number {
+    return this.rooms.filter((r) => r.active).length;
+  }
+
+  get occupiedCount(): number {
+    return this.rooms.filter((r) => r.roomStatus === 'OCCUPIED').length;
+  }
+
+  get cleaningCount(): number {
+    return this.rooms.filter((r) => r.roomStatus === 'CLEANING').length;
+  }
+
+  get pendingTasksCount(): number {
+    return this.tasks.filter((t) => t.taskStatus !== 'COMPLETED').length;
+  }
+
+  get cleaningRooms(): Room[] {
+    return this.rooms.filter((r) => r.roomStatus === 'CLEANING');
+  }
+
+  get activeReservations(): Reservation[] {
+    return this.reservations.filter(
+      (r) => r.bookingStatus === 'CONFIRMED' || r.bookingStatus === 'CHECKED_IN'
+    );
+  }
+
+  getRoomNumber(res: Reservation): string {
+    return 'roomNumber' in res.room ? res.room.roomNumber : `#${res.room.roomId}`;
+  }
+}

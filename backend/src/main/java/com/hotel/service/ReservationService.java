@@ -24,17 +24,20 @@ public class ReservationService {
     private final RoomService roomService;
     private final RoomRepository roomRepository;
     private final HousekeepingTaskRepository housekeepingTaskRepository;
+    private final NotificationService notificationService;
 
     public ReservationService(ReservationRepository reservationRepository,
                               GuestService guestService,
                               RoomService roomService,
                               RoomRepository roomRepository,
-                              HousekeepingTaskRepository housekeepingTaskRepository) {
+                              HousekeepingTaskRepository housekeepingTaskRepository,
+                              NotificationService notificationService) {
         this.reservationRepository = reservationRepository;
         this.guestService = guestService;
         this.roomService = roomService;
         this.roomRepository = roomRepository;
         this.housekeepingTaskRepository = housekeepingTaskRepository;
+        this.notificationService = notificationService;
     }
 
     @Transactional(readOnly = true)
@@ -63,7 +66,10 @@ public class ReservationService {
         reservation.setRoom(room);
         reservation.setBookingStatus(BookingStatus.CONFIRMED);
         reservation.setTotalAmount(calculateTotalAmount(room, reservation));
-        return reservationRepository.save(reservation);
+        Reservation saved = reservationRepository.save(reservation);
+        notificationService.notifyReservationEvent(saved, "CONFIRMED");
+        notificationService.notifyReservationSms(saved, "CONFIRMED");
+        return saved;
     }
 
     public Reservation update(Long id, Reservation updated) {
@@ -109,7 +115,9 @@ public class ReservationService {
         reservation.setBookingStatus(BookingStatus.CHECKED_IN);
         room.setRoomStatus(RoomStatus.OCCUPIED);
         roomRepository.save(room);
-        return reservationRepository.save(reservation);
+        Reservation saved = reservationRepository.save(reservation);
+        notificationService.notifyReservationEvent(saved, "CHECKED_IN");
+        return saved;
     }
 
     public Reservation checkOut(Long id) {
@@ -134,7 +142,9 @@ public class ReservationService {
         if (task.getRemarks() == null || task.getRemarks().isBlank()) {
             task.setRemarks("Auto-generated checkout cleaning for reservation " + saved.getReservationNumber());
         }
-        housekeepingTaskRepository.save(task);
+        HousekeepingTask savedTask = housekeepingTaskRepository.save(task);
+        notificationService.notifyReservationEvent(saved, "CHECKED_OUT");
+        notificationService.notifyHousekeepingSms(savedTask);
 
         return saved;
     }
@@ -145,7 +155,9 @@ public class ReservationService {
             throw new BusinessRuleException("Only CONFIRMED reservations can be cancelled", HttpStatus.CONFLICT);
         }
         reservation.setBookingStatus(BookingStatus.CANCELLED);
-        return reservationRepository.save(reservation);
+        Reservation saved = reservationRepository.save(reservation);
+        notificationService.notifyReservationEvent(saved, "CANCELLED");
+        return saved;
     }
 
     public void delete(Long id) {

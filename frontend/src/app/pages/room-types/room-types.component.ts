@@ -1,14 +1,26 @@
 import { Component, OnInit } from '@angular/core';
 import { FormBuilder, Validators } from '@angular/forms';
-import { RoomType } from '../../models/hotel.models';
+import { CurrencyRatesResponse, RoomType } from '../../models/hotel.models';
 import { RoomTypeService } from '../../services/room-type.service';
+import { IntegrationsService } from '../../services/integrations.service';
 
 @Component({
   selector: 'app-room-types',
   standalone: false,
   template: `
-    <div class="d-flex justify-content-between align-items-center page-header">
-      <h2 class="h4 mb-0">Room Types</h2>
+    <div class="d-flex justify-content-between align-items-center page-header flex-wrap gap-2">
+      <div>
+        <h2 class="h4 mb-0">Room Types</h2>
+        <small class="text-muted">Base rates stay stored in {{ fxRates?.base || 'INR' }}; currency selector is read-only estimate via Frankfurter</small>
+      </div>
+      <div class="d-flex align-items-center gap-2">
+        <label class="small text-muted mb-0" for="rtCurrency">Display currency:</label>
+        <select id="rtCurrency" class="form-select form-select-sm w-auto" [(ngModel)]="displayCurrency">
+          @for (code of availableCurrencies; track code) {
+            <option [value]="code">{{ code }}</option>
+          }
+        </select>
+      </div>
     </div>
 
     <app-alert-banner [error]="error" [success]="success" (dismiss)="error = ''; success = ''"></app-alert-banner>
@@ -30,7 +42,7 @@ import { RoomTypeService } from '../../services/room-type.service';
               <textarea class="form-control" rows="2" formControlName="description"></textarea>
             </div>
             <div class="mb-3">
-              <label class="form-label">Base Rate *</label>
+              <label class="form-label">Base Rate ({{ fxRates?.base || 'INR' }}) *</label>
               <input type="number" step="0.01" class="form-control" formControlName="baseRate">
               @if (form.controls.baseRate.touched && form.controls.baseRate.invalid) {
                 <div class="text-danger small mt-1">Base rate must be greater than 0.</div>
@@ -73,7 +85,12 @@ import { RoomTypeService } from '../../services/room-type.service';
                   <tr>
                     <td class="fw-semibold">{{ item.typeName }}</td>
                     <td class="text-muted small">{{ item.description || '-' }}</td>
-                    <td class="tabular-nums">{{ item.baseRate | number:'1.2-2' }}</td>
+                    <td class="tabular-nums">
+                      <div>{{ item.baseRate | number:'1.2-2' }}</div>
+                      @if (getConvertedEstimate(item.baseRate); as est) {
+                        <div class="small text-muted">&approx; {{ displayCurrency }} {{ est | number:'1.2-2' }}</div>
+                      }
+                    </td>
                     <td class="tabular-nums">{{ item.maxOccupancy }}</td>
                     <td class="text-end text-nowrap">
                       <div class="d-inline-flex gap-2">
@@ -104,6 +121,8 @@ import { RoomTypeService } from '../../services/room-type.service';
 })
 export class RoomTypesComponent implements OnInit {
   roomTypes: RoomType[] = [];
+  fxRates: CurrencyRatesResponse | null = null;
+  displayCurrency = 'INR';
   editingId: number | null = null;
   deleteTarget: RoomType | null = null;
   saving = false;
@@ -117,10 +136,38 @@ export class RoomTypesComponent implements OnInit {
     maxOccupancy: [2, [Validators.required, Validators.min(1), Validators.max(20)]]
   });
 
-  constructor(private fb: FormBuilder, private roomTypeService: RoomTypeService) {}
+  constructor(
+    private fb: FormBuilder,
+    private roomTypeService: RoomTypeService,
+    private integrationsService: IntegrationsService
+  ) {}
 
   ngOnInit(): void {
     this.load();
+    this.integrationsService.getCurrencyRates().subscribe({
+      next: (fx) => {
+        this.fxRates = fx;
+        if (fx.base) {
+          this.displayCurrency = fx.base;
+        }
+      },
+      error: () => {}
+    });
+  }
+
+  get availableCurrencies(): string[] {
+    if (!this.fxRates?.available) {
+      return ['INR'];
+    }
+    return Object.keys(this.fxRates.rates);
+  }
+
+  getConvertedEstimate(amount: number): number | null {
+    if (!this.fxRates?.available || this.displayCurrency === this.fxRates.base) {
+      return null;
+    }
+    const rate = this.fxRates.rates[this.displayCurrency];
+    return rate ? amount * rate : null;
   }
 
   load(): void {

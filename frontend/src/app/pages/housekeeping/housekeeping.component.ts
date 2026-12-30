@@ -86,7 +86,7 @@ import { RoomService } from '../../services/room.service';
               <tbody>
                 @for (t of tasks; track t.taskId) {
                   <tr>
-                    <td class="fw-semibold">{{ getRoomNumber(t) }}</td>
+                    <td class="fw-semibold tabular-nums">{{ getRoomNumber(t) }}</td>
                     <td class="small">{{ t.taskType.replaceAll('_', ' ') }}</td>
                     <td>{{ t.assignedTo || '-' }}</td>
                     <td><app-status-badge [status]="t.taskStatus"></app-status-badge></td>
@@ -115,7 +115,7 @@ import { RoomService } from '../../services/room.service';
               @for (r of rooms; track r.roomId) {
                 <div class="col-md-3 col-sm-4 col-6">
                   <div class="border rounded p-2 d-flex justify-content-between align-items-center">
-                    <span class="fw-semibold">{{ r.roomNumber }}</span>
+                    <span class="fw-semibold tabular-nums">{{ r.roomNumber }}</span>
                     <app-status-badge [status]="r.roomStatus"></app-status-badge>
                   </div>
                 </div>

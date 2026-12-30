@@ -80,6 +80,41 @@
         "method": "POST",
         "url": "{{baseUrl}}/api/housekeeping-tasks/1/complete"
       }
+    },
+    {
+      "name": "Integrations - Status",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/integrations/status"
+      }
+    },
+    {
+      "name": "Integrations - Weather (Open-Meteo)",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/integrations/weather"
+      }
+    },
+    {
+      "name": "Integrations - Public Holidays (Nager.Date)",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/integrations/holidays?upcomingOnly=true"
+      }
+    },
+    {
+      "name": "Integrations - Currency Rates (Frankfurter)",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/integrations/currency?base=INR&symbols=USD,EUR,GBP,AED,JPY"
+      }
+    },
+    {
+      "name": "Integrations - Address Autocomplete (Photon)",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/integrations/addresses?q=MG Road Bengaluru"
+      }
     }
   ]
 }

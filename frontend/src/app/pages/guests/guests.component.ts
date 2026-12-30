@@ -1,13 +1,15 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnDestroy, OnInit } from '@angular/core';
 import { FormBuilder, Validators } from '@angular/forms';
-import { Guest } from '../../models/hotel.models';
+import { Subject, catchError, debounceTime, distinctUntilChanged, of, switchMap, takeUntil } from 'rxjs';
+import { AddressSuggestion, Guest } from '../../models/hotel.models';
 import { GuestService } from '../../services/guest.service';
+import { IntegrationsService } from '../../services/integrations.service';
 
 @Component({
   selector: 'app-guests',
   standalone: false,
   template: `
-    <div class="d-flex justify-content-between align-items-center page-header">
+    <div class="d-flex justify-content-between align-items-center page-header flex-wrap gap-2">
       <h2 class="h4 mb-0">Guests</h2>
       <div class="d-flex gap-2">
         <input type="text" class="form-control form-control-sm" placeholder="Search name, code, phone..."
@@ -51,9 +53,34 @@ import { GuestService } from '../../services/guest.service';
                 <div class="text-danger small mt-1">Please enter a valid email address.</div>
               }
             </div>
-            <div class="mb-2">
-              <label class="form-label">Address</label>
-              <input type="text" class="form-control" formControlName="address">
+            <div class="mb-2 position-relative">
+              <label class="form-label d-flex justify-content-between align-items-center">
+                <span>Address</span>
+                <span class="text-muted" style="font-size: 0.72rem;">Photon autocomplete</span>
+              </label>
+              <input
+                type="text"
+                class="form-control"
+                formControlName="address"
+                placeholder="Start typing city or street (min 3 chars)"
+                autocomplete="off"
+                (input)="onAddressInput()"
+                (blur)="hideSuggestionsSoon()">
+              @if (searchingAddress) {
+                <small class="text-muted d-block mt-1">Searching addresses&hellip;</small>
+              }
+              @if (showSuggestions && addressSuggestions.length) {
+                <div class="list-group shadow-sm position-absolute w-100 mt-1" style="z-index: 20; max-height: 220px; overflow-y: auto;">
+                  @for (s of addressSuggestions; track s.label) {
+                    <button
+                      type="button"
+                      class="list-group-item list-group-item-action small py-2 text-start"
+                      (mousedown)="selectAddress(s)">
+                      {{ s.label }}
+                    </button>
+                  }
+                </div>
+              }
             </div>
             <div class="row g-2 mb-3">
               <div class="col-6">
@@ -95,7 +122,12 @@ import { GuestService } from '../../services/guest.service';
                 @for (g of guests; track g.guestId) {
                   <tr>
                     <td class="fw-semibold tabular-nums">{{ g.guestCode }}</td>
-                    <td>{{ g.fullName }}</td>
+                    <td>
+                      <div>{{ g.fullName }}</div>
+                      @if (g.address) {
+                        <div class="small text-muted text-truncate" style="max-width: 220px;">{{ g.address }}</div>
+                      }
+                    </td>
                     <td class="tabular-nums">{{ g.phone }}</td>
                     <td class="small text-muted">{{ g.email || '-' }}</td>
                     <td class="small">{{ g.identityType ? g.identityType + ': ' + g.identityReference : '-' }}</td>
@@ -126,7 +158,7 @@ import { GuestService } from '../../services/guest.service';
     </app-confirm-dialog>
   `
 })
-export class GuestsComponent implements OnInit {
+export class GuestsComponent implements OnInit, OnDestroy {
   guests: Guest[] = [];
   searchQuery = '';
   editingId: number | null = null;
@@ -134,6 +166,12 @@ export class GuestsComponent implements OnInit {
   saving = false;
   error = '';
   success = '';
+
+  addressSuggestions: AddressSuggestion[] = [];
+  showSuggestions = false;
+  searchingAddress = false;
+  private addressQuery$ = new Subject<string>();
+  private destroy$ = new Subject<void>();
 
   form = this.fb.nonNullable.group({
     guestCode: ['', [Validators.required, Validators.maxLength(30)]],
@@ -145,10 +183,62 @@ export class GuestsComponent implements OnInit {
     identityReference: ['', [Validators.maxLength(100)]]
   });
 
-  constructor(private fb: FormBuilder, private guestService: GuestService) {}
+  constructor(
+    private fb: FormBuilder,
+    private guestService: GuestService,
+    private integrationsService: IntegrationsService
+  ) {}
 
   ngOnInit(): void {
     this.load();
+    this.addressQuery$
+      .pipe(
+        debounceTime(300),
+        distinctUntilChanged(),
+        switchMap((query) => {
+          if (query.trim().length < 3) {
+            this.searchingAddress = false;
+            return of([] as AddressSuggestion[]);
+          }
+          this.searchingAddress = true;
+          return this.integrationsService.searchAddresses(query).pipe(
+            catchError(() => of([] as AddressSuggestion[]))
+          );
+        }),
+        takeUntil(this.destroy$)
+      )
+      .subscribe({
+        next: (results) => {
+          this.addressSuggestions = results;
+          this.showSuggestions = results.length > 0;
+          this.searchingAddress = false;
+        },
+        error: () => {
+          this.searchingAddress = false;
+          this.addressSuggestions = [];
+        }
+      });
+  }
+
+  ngOnDestroy(): void {
+    this.destroy$.next();
+    this.destroy$.complete();
+  }
+
+  onAddressInput(): void {
+    this.addressQuery$.next(this.form.controls.address.value);
+  }
+
+  selectAddress(suggestion: AddressSuggestion): void {
+    this.form.controls.address.setValue(suggestion.label.slice(0, 300));
+    this.addressSuggestions = [];
+    this.showSuggestions = false;
+  }
+
+  hideSuggestionsSoon(): void {
+    setTimeout(() => {
+      this.showSuggestions = false;
+    }, 150);
   }
 
   load(): void {
@@ -172,7 +262,9 @@ export class GuestsComponent implements OnInit {
 
     request.subscribe({
       next: () => {
-        this.success = this.editingId ? 'Guest updated.' : 'Guest registered.';
+        this.success = this.editingId
+          ? 'Guest updated.'
+          : 'Guest registered. Confirmation email sent if mail is configured.';
         this.saving = false;
         this.resetForm();
         this.load();
@@ -214,6 +306,8 @@ export class GuestsComponent implements OnInit {
 
   resetForm(): void {
     this.editingId = null;
+    this.addressSuggestions = [];
+    this.showSuggestions = false;
     this.form.reset({
       guestCode: '',
       fullName: '',

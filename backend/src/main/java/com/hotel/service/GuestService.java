@@ -17,10 +17,14 @@ public class GuestService {
 
     private final GuestRepository guestRepository;
     private final ReservationRepository reservationRepository;
+    private final NotificationService notificationService;
 
-    public GuestService(GuestRepository guestRepository, ReservationRepository reservationRepository) {
+    public GuestService(GuestRepository guestRepository,
+                        ReservationRepository reservationRepository,
+                        NotificationService notificationService) {
         this.guestRepository = guestRepository;
         this.reservationRepository = reservationRepository;
+        this.notificationService = notificationService;
     }
 
     @Transactional(readOnly = true)
@@ -44,7 +48,9 @@ public class GuestService {
         }
         guest.setGuestId(null);
         guest.setGuestCode(code);
-        return guestRepository.save(guest);
+        Guest saved = guestRepository.save(guest);
+        notificationService.notifyGuestRegistered(saved);
+        return saved;
     }
 
     public Guest update(Long id, Guest updated) {

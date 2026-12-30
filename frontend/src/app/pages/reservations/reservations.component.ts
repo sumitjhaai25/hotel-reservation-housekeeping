@@ -1,17 +1,32 @@
 import { Component, OnInit } from '@angular/core';
 import { FormBuilder, Validators } from '@angular/forms';
 import { forkJoin } from 'rxjs';
-import { Guest, Reservation, Room } from '../../models/hotel.models';
+import {
+  CurrencyRatesResponse,
+  Guest,
+  HolidayItem,
+  Reservation,
+  Room
+} from '../../models/hotel.models';
 import { ReservationService } from '../../services/reservation.service';
 import { GuestService } from '../../services/guest.service';
 import { RoomService } from '../../services/room.service';
+import { IntegrationsService } from '../../services/integrations.service';
 
 @Component({
   selector: 'app-reservations',
   standalone: false,
   template: `
-    <div class="d-flex justify-content-between align-items-center page-header">
+    <div class="d-flex justify-content-between align-items-center page-header flex-wrap gap-2">
       <h2 class="h4 mb-0">Reservations &amp; Check-In / Check-Out</h2>
+      <div class="d-flex align-items-center gap-2">
+        <label class="small text-muted mb-0" for="resCurrency">Estimate in:</label>
+        <select id="resCurrency" class="form-select form-select-sm w-auto" [(ngModel)]="displayCurrency">
+          @for (code of availableCurrencies; track code) {
+            <option [value]="code">{{ code }}</option>
+          }
+        </select>
+      </div>
     </div>
 
     <app-alert-banner [error]="error" [success]="success" (dismiss)="error = ''; success = ''"></app-alert-banner>
@@ -44,6 +59,14 @@ import { RoomService } from '../../services/room.service';
                 <input type="date" class="form-control" formControlName="checkOutDate">
               </div>
             </div>
+            @if (overlappingHolidays.length) {
+              <div class="alert alert-warning py-2 px-2 small mb-2">
+                <strong>Peak stay notice:</strong>
+                @for (h of overlappingHolidays; track h.date; let last = $last) {
+                  <span>{{ h.name }} ({{ h.date }}){{ last ? '' : ', ' }}</span>
+                }
+              </div>
+            }
             <div class="mb-2">
               <button type="button" class="btn btn-outline-info btn-sm w-100" (click)="checkAvailability()">
                 Check Available Rooms for Dates
@@ -99,11 +122,16 @@ import { RoomService } from '../../services/room.service';
               <tbody>
                 @for (res of reservations; track res.reservationId) {
                   <tr>
-                    <td class="fw-semibold">{{ res.reservationNumber }}</td>
+                    <td class="fw-semibold tabular-nums">{{ res.reservationNumber }}</td>
                     <td>{{ getGuestName(res) }}</td>
-                    <td>{{ getRoomNumber(res) }}</td>
-                    <td class="small">{{ res.checkInDate }} &rarr; {{ res.checkOutDate }}</td>
-                    <td>{{ res.totalAmount | number:'1.2-2' }}</td>
+                    <td class="tabular-nums">{{ getRoomNumber(res) }}</td>
+                    <td class="small tabular-nums">{{ res.checkInDate }} &rarr; {{ res.checkOutDate }}</td>
+                    <td class="tabular-nums">
+                      <div>{{ res.totalAmount | number:'1.2-2' }}</div>
+                      @if (res.totalAmount && getConvertedEstimate(res.totalAmount); as est) {
+                        <div class="small text-muted">&approx; {{ displayCurrency }} {{ est | number:'1.2-2' }}</div>
+                      }
+                    </td>
                     <td><app-status-badge [status]="res.bookingStatus || ''"></app-status-badge></td>
                     <td class="text-end text-nowrap">
                       @if (res.bookingStatus === 'CONFIRMED') {
@@ -140,6 +168,10 @@ export class ReservationsComponent implements OnInit {
   guests: Guest[] = [];
   allRooms: Room[] = [];
   availableRooms: Room[] = [];
+  holidays: HolidayItem[] = [];
+  fxRates: CurrencyRatesResponse | null = null;
+  displayCurrency = 'INR';
+
   availabilityChecked = false;
   editingId: number | null = null;
   cancelTarget: Reservation | null = null;
@@ -160,11 +192,52 @@ export class ReservationsComponent implements OnInit {
     private fb: FormBuilder,
     private reservationService: ReservationService,
     private guestService: GuestService,
-    private roomService: RoomService
+    private roomService: RoomService,
+    private integrationsService: IntegrationsService
   ) {}
 
   ngOnInit(): void {
     this.load();
+    this.integrationsService.getHolidays(undefined, false).subscribe({
+      next: (data) => {
+        if (data.available) {
+          this.holidays = data.holidays;
+        }
+      },
+      error: () => {}
+    });
+    this.integrationsService.getCurrencyRates().subscribe({
+      next: (fx) => {
+        this.fxRates = fx;
+        if (fx.base) {
+          this.displayCurrency = fx.base;
+        }
+      },
+      error: () => {}
+    });
+  }
+
+  get availableCurrencies(): string[] {
+    if (!this.fxRates?.available) {
+      return ['INR'];
+    }
+    return Object.keys(this.fxRates.rates);
+  }
+
+  getConvertedEstimate(amount: number): number | null {
+    if (!this.fxRates?.available || this.displayCurrency === this.fxRates.base) {
+      return null;
+    }
+    const rate = this.fxRates.rates[this.displayCurrency];
+    return rate ? amount * rate : null;
+  }
+
+  get overlappingHolidays(): HolidayItem[] {
+    const { checkInDate, checkOutDate } = this.form.getRawValue();
+    if (!checkInDate || !checkOutDate || !this.holidays.length) {
+      return [];
+    }
+    return this.holidays.filter((h) => h.date >= checkInDate && h.date <= checkOutDate);
   }
 
   load(): void {
@@ -225,7 +298,9 @@ export class ReservationsComponent implements OnInit {
 
     request.subscribe({
       next: () => {
-        this.success = this.editingId ? 'Reservation updated.' : 'Reservation confirmed.';
+        this.success = this.editingId
+          ? 'Reservation updated.'
+          : 'Reservation confirmed. Notification hook executed (Gmail SMTP/Resend/Twilio if configured).';
         this.saving = false;
         this.resetForm();
         this.load();

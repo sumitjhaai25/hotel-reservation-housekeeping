@@ -20,15 +20,18 @@ public class HousekeepingTaskService {
     private final RoomService roomService;
     private final RoomRepository roomRepository;
     private final ReservationRepository reservationRepository;
+    private final NotificationService notificationService;
 
     public HousekeepingTaskService(HousekeepingTaskRepository housekeepingTaskRepository,
                                    RoomService roomService,
                                    RoomRepository roomRepository,
-                                   ReservationRepository reservationRepository) {
+                                   ReservationRepository reservationRepository,
+                                   NotificationService notificationService) {
         this.housekeepingTaskRepository = housekeepingTaskRepository;
         this.roomService = roomService;
         this.roomRepository = roomRepository;
         this.reservationRepository = reservationRepository;
+        this.notificationService = notificationService;
     }
 
     @Transactional(readOnly = true)
@@ -54,6 +57,7 @@ public class HousekeepingTaskService {
         }
         HousekeepingTask saved = housekeepingTaskRepository.save(task);
         syncRoomReadiness(room, saved.getTaskStatus());
+        notificationService.notifyHousekeepingSms(saved);
         return saved;
     }
 

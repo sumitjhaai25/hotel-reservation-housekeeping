@@ -75,7 +75,16 @@ mysql -u root -p < database/data.sql
 ```
 
 ### 2. Spring Boot Backend
-Configure `DB_USERNAME` and `DB_PASSWORD` (defaults to `root`/`root` in [application.properties](backend/src/main/resources/application.properties)):
+The backend automatically loads an optional `.env` file from the project root or `backend/` (via `spring.config.import` in [application.properties](backend/src/main/resources/application.properties)). Never commit `.env` to Git.
+
+Configure database credentials with environment variables or a `.env` file (`DB_USERNAME` defaults to `root`; `DB_PASSWORD` defaults to blank):
+```env
+DB_URL=jdbc:mysql://localhost:3306/hotel_db?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+DB_USERNAME=root
+DB_PASSWORD=your_mysql_password
+CORS_ALLOWED_ORIGINS=http://localhost:4200
+```
+Then run tests and start the server:
 ```bash
 cd backend
 mvn test
@@ -83,7 +92,44 @@ mvn spring-boot:run
 ```
 Backend runs on `http://localhost:8080`.
 
-### 3. Angular Frontend
+### 3. Weather, Insights & Notification Setup (Optional)
+All external integrations can be configured in the same `.env` file. Leave notification values blank to disable email/SMS cleanly without errors.
+
+#### A. Public Insights APIs (Weather, Holidays, Currency & Address Lookup)
+No API keys are required. Override the default hotel location and currency if needed:
+```env
+HOTEL_CITY=Bengaluru
+HOTEL_LATITUDE=12.9716
+HOTEL_LONGITUDE=77.5946
+HOTEL_COUNTRY_CODE=IN
+HOTEL_BASE_CURRENCY=INR
+```
+
+#### B. Email Notifications via Gmail SMTP *(Recommended)*
+Works with any recipient email address using a **16-character Gmail App Password**:
+1. Enable **2-Step Verification** in your Google Account (**Security**).
+2. Go to **Google Account → Security → App passwords** and generate an app password for the app.
+3. Add it to your local `.env` file (without spaces):
+```env
+MAIL_HOST=smtp.gmail.com
+MAIL_PORT=587
+MAIL_USERNAME=your.email@gmail.com
+MAIL_PASSWORD=your_16_char_app_password
+```
+*(SMTP auth and STARTTLS are already enabled with 5-second timeouts in [application.properties](backend/src/main/resources/application.properties).)*
+
+#### C. Optional Resend Email API & Twilio SMS Alerts
+To use Resend (alternative email provider) or Twilio SMS housekeeping alerts instead/alongside Gmail SMTP, add any of these keys to `.env`:
+```env
+RESEND_API_KEY=
+MAIL_FROM=Hotel Operations <onboarding@resend.dev>
+TWILIO_ACCOUNT_SID=
+TWILIO_AUTH_TOKEN=
+TWILIO_FROM_NUMBER=
+HOUSEKEEPING_ALERT_PHONE=
+```
+
+### 4. Angular Frontend
 ```bash
 cd frontend
 npm install
@@ -100,6 +146,7 @@ Frontend runs on `http://localhost:4200`.
 | **Guests** | `GET /api/guests`, `GET /api/guests?search={query}`, `GET /api/guests/{id}`, `POST /api/guests`, `PUT /api/guests/{id}`, `DELETE /api/guests/{id}` |
 | **Reservations** | `GET /api/reservations`, `GET /api/reservations/{id}`, `POST /api/reservations`, `PUT /api/reservations/{id}`, `POST /api/reservations/{id}/check-in`, `POST /api/reservations/{id}/check-out`, `POST /api/reservations/{id}/cancel`, `DELETE /api/reservations/{id}` |
 | **Housekeeping Tasks** | `GET /api/housekeeping-tasks`, `GET /api/housekeeping-tasks/{id}`, `POST /api/housekeeping-tasks`, `PUT /api/housekeeping-tasks/{id}`, `POST /api/housekeeping-tasks/{id}/complete`, `DELETE /api/housekeeping-tasks/{id}` |
+| **External Integrations** | `GET /api/integrations/status`, `GET /api/integrations/weather?lat=&lon=&city=`, `GET /api/integrations/holidays?year=&countryCode=&upcomingOnly=true`, `GET /api/integrations/currency?base=&symbols=`, `GET /api/integrations/addresses?q={query}` |
 
 ## Postman Collection
 Import [hotel_api.postman_collection.json](postman/hotel_api.postman_collection.json) into Postman to test CRUD, date-range availability, overlap rejection, check-in/check-out, and housekeeping completion.
